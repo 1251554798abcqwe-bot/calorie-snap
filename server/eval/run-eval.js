@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { parseMeal, PROMPT_V1_BASELINE, PROMPT_V2_PORTION_GUIDANCE } from '../mealParser.mjs'
+import { scoreCase, summarise, validateTestCase } from './scoring.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -18,44 +19,28 @@ try {
 }
 
 const testCases = JSON.parse(fs.readFileSync(path.join(__dirname, 'test-cases.json'), 'utf-8'))
+testCases.forEach(validateTestCase)
 
 const VARIANTS = [
   { label: 'v1_baseline', prompt: PROMPT_V1_BASELINE },
   { label: 'v2_portion_guidance', prompt: PROMPT_V2_PORTION_GUIDANCE },
 ]
 
-function sumCalories(items) {
-  return items.reduce((total, item) => total + (Number(item.calories) || 0), 0)
-}
-
-function midpoint([min, max]) {
-  return (min + max) / 2
-}
-
 async function runVariant(variant) {
   const rows = []
 
   for (const testCase of testCases) {
-    const { input, expected_calories_range, expected_item_count } = testCase
-    const row = { input, expected_calories_range }
-
+    let row
     try {
-      const result = await parseMeal(input, variant.prompt)
-      const items = result.items || []
-      const actualCalories = sumCalories(items)
-      const [min, max] = expected_calories_range
-      const withinRange = actualCalories >= min && actualCalories <= max
-      const percentError =
-        (Math.abs(actualCalories - midpoint(expected_calories_range)) / midpoint(expected_calories_range)) * 100
-
-      row.actual_calories = Math.round(actualCalories)
-      row.item_count = items.length
-      row.expected_item_count = expected_item_count
-      row.pass = withinRange
-      row.percent_error = Math.round(percentError * 10) / 10
+      const result = await parseMeal(testCase.input, variant.prompt)
+      row = scoreCase(testCase, result.items || [])
     } catch (err) {
-      row.error = err.message
-      row.pass = false
+      row = {
+        input: testCase.input,
+        expected_calories_range: testCase.expected_calories_range,
+        error: err.message,
+        pass: false,
+      }
     }
 
     rows.push(row)
@@ -82,9 +67,7 @@ function printReport(label, rows) {
     )
   }
 
-  const scored = rows.filter(r => !r.error)
-  const passRate = (scored.filter(r => r.pass).length / rows.length) * 100
-  const meanError = scored.reduce((sum, r) => sum + r.percent_error, 0) / (scored.length || 1)
+  const { passRate, meanError } = summarise(label, rows)
 
   console.log(`\n${label} summary: ${passRate.toFixed(0)}% pass rate, ${meanError.toFixed(1)}% mean error`)
   return { label, passRate, meanError }
