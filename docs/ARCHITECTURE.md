@@ -77,4 +77,4 @@ app degrades to manual entry when a barcode is unavailable or unrecognised.
   client bundle carries no secret and calls a relative `/api` path.
 - **Human-in-the-loop.** AI output is a draft, never an auto-saved fact.
 - **Backend-free v1.** `localStorage` keeps the first version simple; a shared
-  backend and cloud sync are explicitly out of scope for now (see `handoff.md`).
+  backend and cloud sync are explicitly out of scope for now (see [`ROADMAP.md`](ROADMAP.md)).

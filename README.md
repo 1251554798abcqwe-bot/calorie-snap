@@ -5,7 +5,7 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 > 🚧 **Work in progress** — under active development, not medical or dietary
-> advice. See `handoff.md` for known limitations and next steps.
+> advice. See [`docs/ROADMAP.md`](docs/ROADMAP.md) for known limitations and next steps.
 
 A mobile-first React/TypeScript food tracker with natural-language meal logging,
 Anthropic tool calling and source-grounded nutrition lookup through Open Food
@@ -89,20 +89,29 @@ and platform shells fit together.
 npm ci
 npm audit --audit-level=high
 npm run lint
+npm test
 npm run build
 ```
 
 The GitHub Actions workflow ([`ci.yml`](.github/workflows/ci.yml)) runs the same
-dependency audit, lint and production-build checks on every push and pull
-request without requiring an API key. The prompt-evaluation harness
-(`npm run eval`) is a separate development benchmark described under
-[AI workflow](#ai-workflow) — it is not part of CI because it needs an API key.
+dependency audit, lint, unit-test and production-build checks on every push and
+pull request without requiring an API key. The Vitest suite covers the
+Mifflin-St Jeor goal calculation, storage migration of legacy entries, the
+evaluation scoring logic and fixtures, and the model-output JSON parser.
+
+The live prompt-evaluation harness (`npm run eval`, described under
+[AI workflow](#ai-workflow)) calls the Anthropic API, so it runs in a separate,
+manually triggered workflow ([`eval.yml`](.github/workflows/eval.yml)) that
+needs an `ANTHROPIC_API_KEY` repository secret.
 
 ## Dependencies
 
-Direct dependencies use caret ranges. Four transitive security overrides are
+Direct dependencies use caret ranges. Five transitive security overrides are
 recorded in `package.json`: `@xmldom/xmldom@0.9.12` (via `@capacitor/cli →
-plist`), `fast-uri@^3.1.4`, `brace-expansion@5.0.12`, and `postcss@8.5.23`. `fast-uri` arrives through `electron-builder → ajv`;
+plist`), `fast-uri@^3.1.4`, `brace-expansion@5.0.12`, `postcss@8.5.23`, and
+`tar@8.0.5` (via `@capacitor/cli` and `electron-builder`; `tar <=8.0.1` carries
+high-severity advisories such as
+[GHSA-mpg7-vg3p-wc3m](https://github.com/advisories/GHSA-mpg7-vg3p-wc3m)). `fast-uri` arrives through `electron-builder → ajv`;
 versions `3.0.0–3.1.3` carry a high-severity advisory
 ([GHSA-v2hh-gcrm-f6hx](https://github.com/advisories/GHSA-v2hh-gcrm-f6hx)).
 The overrides keep the audited dependency tree on patched releases while

@@ -123,6 +123,29 @@ nutrition knowledge and set source to "estimated". Do not include any text
 outside the JSON object in your final reply.`
 
 /**
+ * Parses the model's final text reply into an object. Strips code fences and,
+ * because the model occasionally narrates before the JSON when lookups return
+ * mismatched products, salvages the outermost object literal before failing.
+ */
+export function extractJson(raw) {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*|```$/g, '').trim()
+  try {
+    return JSON.parse(cleaned)
+  } catch {
+    const start = cleaned.indexOf('{')
+    const end = cleaned.lastIndexOf('}')
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(cleaned.slice(start, end + 1))
+      } catch {
+        // fall through to the error below
+      }
+    }
+    throw new Error(`Model did not return valid JSON: ${cleaned.slice(0, 200)}`)
+  }
+}
+
+/**
  * Runs the full tool-calling loop for one user meal description.
  * `systemPrompt` defaults to the baseline prompt but can be swapped for
  * eval/comparison purposes (see server/eval/run-eval.js).
@@ -163,24 +186,7 @@ export async function parseMeal(userText, systemPrompt = PROMPT_V1_BASELINE) {
     // Final answer — extract the text block and parse as JSON.
     const textBlock = response.content.find(b => b.type === 'text')
     const raw = textBlock ? textBlock.text.trim() : '{}'
-    const cleaned = raw.replace(/^```json\s*|```$/g, '')
-
-    try {
-      return JSON.parse(cleaned)
-    } catch {
-      // The model occasionally narrates before the JSON when lookups return
-      // mismatched products — salvage the object literal instead of failing.
-      const start = cleaned.indexOf('{')
-      const end = cleaned.lastIndexOf('}')
-      if (start !== -1 && end > start) {
-        try {
-          return JSON.parse(cleaned.slice(start, end + 1))
-        } catch {
-          // fall through to the error below
-        }
-      }
-      throw new Error(`Model did not return valid JSON: ${cleaned.slice(0, 200)}`)
-    }
+    return extractJson(raw)
   }
 
   throw new Error('Tool-use loop did not terminate after 6 turns.')
